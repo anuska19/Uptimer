@@ -1,0 +1,4 @@
+# Deprecated: Using repo root .gitignore
+
+# clerk configuration (can include secrets)
+/.clerk/

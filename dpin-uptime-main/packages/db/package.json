@@ -1,0 +1,21 @@
+{
+  "name": "db",
+  "module": "index.ts",
+  "type": "module",
+  "exports": {
+    "./client": "./src/index.ts"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.3.12"
+  },
+  "peerDependencies": {
+    "typescript": "^5.0.0"
+  },
+  "dependencies": {
+    "prisma": "^6.19.1",
+    "@prisma/client": "^6.19.1"
+  },
+  "prisma": {
+    "seed": "./prisma/seed.ts"
+  }
+}
