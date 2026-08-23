@@ -131,12 +131,15 @@
     scroll-behavior: smooth;
     -webkit-tap-highlight-color: transparent;
   }
+
   body {
-    @apply bg-background text-foreground;
-    background-image: var(--page-glow), var(--page-grid);
-    background-attachment: fixed;
-    background-size: 120% 120%, 100% 100%;
+    @apply bg-background text-foreground antialiased;
+    background:
+      radial-gradient(circle at top left, rgba(34, 211, 238, 0.16), transparent 28%),
+      radial-gradient(circle at top right, rgba(168, 85, 247, 0.12), transparent 22%),
+      linear-gradient(180deg, #050816 0%, #0b1120 100%);
     user-select: none;
+    min-height: 100vh;
   }
 
   input,
@@ -144,6 +147,16 @@
   [contenteditable='true'],
   .select-text {
     user-select: text;
+  }
+}
+
+@layer components {
+  .glass-panel {
+    @apply rounded-3xl border border-white/10 bg-white/[0.03] shadow-[0_20px_60px_rgba(15,23,42,0.45)] backdrop-blur-xl;
+  }
+
+  .muted-label {
+    @apply text-[10px] font-medium uppercase tracking-[0.18em] text-slate-400;
   }
 }
 

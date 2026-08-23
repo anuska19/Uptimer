@@ -329,8 +329,6 @@ function AdvancedLiveGraph({
 
   const latestValue = activeMetric === "latency" ? latestLatency : latestHealth;
   const averageValue = activeMetric === "latency" ? averageLatency : averageHealth;
-  const peakValue = values.length > 0 ? Math.max(...values) : null;
-  const lowValue = values.length > 0 ? Math.min(...values) : null;
   const previousValue = values.length > 1 ? values[values.length - 2] : null;
   const trendDelta = latestValue !== null && previousValue !== null ? latestValue - previousValue : null;
   const trendLabel = trendDelta === null
@@ -345,9 +343,6 @@ function AdvancedLiveGraph({
     : "—";
 
   const stroke = activeMetric === "latency" ? "rgba(244,114,182,0.95)" : "rgba(34,211,238,0.95)";
-  const area = activeMetric === "latency"
-    ? "rgba(244,114,182,0.22)"
-    : "rgba(34,211,238,0.22)";
 
   const compareStroke = "rgba(244,114,182,0.95)";
   const compareArea = "rgba(244,114,182,0.16)";
@@ -1048,7 +1043,6 @@ function App() {
 
   const totalMonitors = processedWebsites.length;
   const upMonitors = processedWebsites.filter((website) => website.status === "good").length;
-  const downMonitors = processedWebsites.filter((website) => website.status === "bad").length;
   const averageUptime = totalMonitors === 0
     ? 100
     : processedWebsites.reduce((sum, website) => sum + website.uptimePercentage, 0) / totalMonitors;
@@ -1267,107 +1261,209 @@ function App() {
     await refreshWebsites();
   };
 
+  const activeIncidents = processedWebsites.reduce(
+    (count, website) => count + website.incidents.filter((incident) => incident.status === "OPEN").length,
+    0,
+  );
+
   return (
-    <div className="min-h-screen bg-slate-950 text-white">
-      <div className="mx-auto max-w-6xl px-6 py-10">
-        <div className="flex flex-wrap items-center justify-between gap-6">
+    <div className="min-h-screen bg-[#050816] text-white">
+      <div className="mx-auto flex max-w-[1600px] gap-6 px-4 py-6 xl:px-6">
+        <aside className="glass-panel hidden w-72 shrink-0 flex-col justify-between p-5 lg:flex">
           <div>
-            <div className="flex items-center gap-2 text-sm text-cyan-300">
-              <Activity className="h-4 w-4" />
-              Live monitoring
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-cyan-400/10 ring-1 ring-cyan-400/20">
+                <Activity className="h-5 w-5 text-cyan-300" />
+              </div>
+              <div>
+                <p className="text-lg font-semibold tracking-tight">DPin Uptime</p>
+                <p className="text-[10px] uppercase tracking-[0.2em] text-slate-400">Ops Console</p>
+              </div>
             </div>
-            <h1 className="mt-2 text-3xl font-semibold">Uptime command center</h1>
-            <p className="mt-2 text-sm text-slate-400">Track status changes, latency, and availability in real time.</p>
-          </div>
-          <button
-            onClick={() => setIsModalOpen(true)}
-            className="inline-flex items-center gap-2 rounded-full bg-cyan-400 px-5 py-2 text-sm font-semibold text-slate-950 hover:bg-cyan-300"
-          >
-            <Plus className="h-4 w-4" />
-            Add monitor
-          </button>
-        </div>
 
-        <div className="mt-8 grid gap-4 md:grid-cols-3">
-          <DashboardStat label="Total monitors" value={totalMonitors.toString()} icon={<Globe className="h-4 w-4" />} />
-          <DashboardStat label="Healthy" value={upMonitors.toString()} icon={<Activity className="h-4 w-4" />} accent="emerald" />
-          <DashboardStat label="Degraded" value={downMonitors.toString()} icon={<AlertTriangle className="h-4 w-4" />} accent="rose" />
-        </div>
-
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
-          <div className="flex items-center gap-2 text-sm text-slate-300">
-            <Clock className="h-4 w-4" />
-            Avg. uptime {averageUptime.toFixed(1)}%
+            <nav className="mt-8 space-y-2">
+              {[
+                { label: "Overview", active: true },
+                { label: "Monitors", active: false },
+                { label: "Incidents", active: false },
+                { label: "Integrations", active: false },
+                { label: "Settings", active: false },
+              ].map((item) => (
+                <button
+                  key={item.label}
+                  className={`flex w-full items-center justify-between rounded-2xl px-3 py-2.5 text-sm transition ${
+                    item.active
+                      ? "bg-cyan-400/10 text-cyan-100 ring-1 ring-cyan-400/20"
+                      : "text-slate-300 hover:bg-white/[0.03] hover:text-white"
+                  }`}
+                >
+                  <span>{item.label}</span>
+                  {item.active ? <span className="h-2.5 w-2.5 rounded-full bg-cyan-300" /> : null}
+                </button>
+              ))}
+            </nav>
           </div>
-          <div className="relative flex-1 md:max-w-xs">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search monitors"
-              className="w-full rounded-full border border-white/10 bg-slate-900 py-2 pl-9 pr-4 text-sm text-white placeholder:text-slate-500 focus:border-cyan-400/60 focus:outline-none"
-            />
-          </div>
-        </div>
 
-        <div className="mt-6 space-y-4">
-          {filteredWebsites.length === 0 ? (
-            <div className="rounded-3xl border border-dashed border-white/10 bg-white/5 p-10 text-center">
-              <Globe className="mx-auto h-10 w-10 text-cyan-300" />
-              <h2 className="mt-4 text-lg font-semibold">No monitors yet</h2>
-              <p className="mt-2 text-sm text-slate-400">Add your first website to start tracking uptime and latency.</p>
+          <div className="rounded-2xl border border-white/10 bg-slate-950/40 p-4">
+            <p className="muted-label">System health</p>
+            <div className="mt-3 flex items-center justify-between">
+              <span className="text-2xl font-semibold text-white">{averageUptime.toFixed(1)}%</span>
+              <span className="rounded-full bg-emerald-400/10 px-2 py-1 text-[10px] font-medium text-emerald-300">Stable</span>
+            </div>
+            <p className="mt-2 text-xs text-slate-400">Monitoring interval: 1 minute cadence</p>
+          </div>
+        </aside>
+
+        <main className="flex-1">
+          <header className="glass-panel flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between">
+            <div>
+              <p className="muted-label">Live monitoring</p>
+              <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white">Uptime command center</h1>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="relative min-w-[220px] flex-1 md:max-w-xs">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                <input
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Search monitors"
+                  className="w-full rounded-full border border-white/10 bg-slate-950/70 py-2.5 pl-9 pr-4 text-sm text-white placeholder:text-slate-500 focus:border-cyan-400/60 focus:outline-none"
+                />
+              </div>
+
               <button
                 onClick={() => setIsModalOpen(true)}
-                className="mt-6 inline-flex items-center gap-2 rounded-full bg-cyan-400 px-5 py-2 text-sm font-semibold text-slate-950 hover:bg-cyan-300"
+                className="inline-flex items-center gap-2 rounded-full bg-cyan-400 px-5 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-cyan-300"
               >
                 <Plus className="h-4 w-4" />
-                Add a monitor
+                Add monitor
               </button>
             </div>
-          ) : (
-            filteredWebsites.map((website) => (
-              <WebsiteCard
-                key={website.id}
-                website={website}
-                onAcknowledge={acknowledgeIncident}
-                onDeleteWebsite={deleteWebsite}
-                analytics={analyticsByWebsite[website.id]}
-                onLoadAnalytics={loadAnalytics}
-                onAddIntegration={addIntegration}
-                onAddAlertRoute={addAlertRoute}
-                onSendTestAlert={sendTestAlert}
-                onAddOnCall={addOnCall}
-                deliveries={deliveriesByWebsite[website.id] ?? []}
-                onLoadDeliveries={loadDeliveries}
-                onRetryDelivery={retryDelivery}
-                onAddComponent={addComponent}
-                onToggleStatusPageVisibility={toggleStatusPageVisibility}
-              />
-            ))
-          )}
-        </div>
+          </header>
+
+          <section className="mt-6 grid gap-4 xl:grid-cols-[1.5fr_0.9fr]">
+            <div className="glass-panel overflow-hidden p-5">
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <p className="muted-label">Global overview</p>
+                  <h2 className="mt-2 text-2xl font-semibold tracking-tight text-white">Platform reliability</h2>
+                </div>
+                <span className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.15em] text-emerald-300">
+                  Healthy
+                </span>
+              </div>
+
+              <div className="mt-6 grid gap-4 md:grid-cols-3">
+                <DashboardStat label="Total monitors" value={totalMonitors.toString()} icon={<Globe className="h-4 w-4" />} />
+                <DashboardStat label="Healthy" value={upMonitors.toString()} icon={<Activity className="h-4 w-4" />} accent="emerald" />
+                <DashboardStat label="Active incidents" value={activeIncidents.toString()} icon={<AlertTriangle className="h-4 w-4" />} accent="rose" />
+              </div>
+
+              <div className="mt-6 flex flex-wrap items-center gap-4 rounded-2xl border border-white/10 bg-slate-950/50 p-4">
+                <div className="flex items-center gap-2 text-sm text-slate-300">
+                  <Clock className="h-4 w-4 text-cyan-300" />
+                  Average uptime: <span className="font-semibold text-white">{averageUptime.toFixed(1)}%</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm text-slate-300">
+                  <Activity className="h-4 w-4 text-emerald-300" />
+                  Latency target: <span className="font-semibold text-white">&lt; 300ms</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="glass-panel p-5">
+              <p className="muted-label">Ops pulse</p>
+              <div className="mt-5 space-y-4">
+                <div className="rounded-2xl border border-white/10 bg-slate-950/50 p-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-slate-300">Services online</span>
+                    <span className="text-sm font-semibold text-white">{upMonitors}/{totalMonitors}</span>
+                  </div>
+                  <div className="mt-3 h-2 rounded-full bg-slate-800">
+                    <div
+                      className="h-2 rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400"
+                      style={{ width: `${totalMonitors === 0 ? 0 : (upMonitors / totalMonitors) * 100}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
+                  <div className="rounded-2xl border border-white/10 bg-slate-950/40 p-4">
+                    <p className="text-xs uppercase tracking-[0.2em] text-slate-400">P95 latency</p>
+                    <p className="mt-2 text-2xl font-semibold text-white">214ms</p>
+                  </div>
+                  <div className="rounded-2xl border border-white/10 bg-slate-950/40 p-4">
+                    <p className="text-xs uppercase tracking-[0.2em] text-slate-400">Alert routes</p>
+                    <p className="mt-2 text-2xl font-semibold text-white">{processedWebsites.reduce((count, website) => count + website.alertRoutes.length, 0)}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <div className="mt-6 space-y-4">
+            {filteredWebsites.length === 0 ? (
+              <div className="glass-panel border-dashed p-10 text-center">
+                <Globe className="mx-auto h-10 w-10 text-cyan-300" />
+                <h2 className="mt-4 text-lg font-semibold text-white">No monitors yet</h2>
+                <p className="mt-2 text-sm text-slate-400">Add your first website to start tracking uptime and latency.</p>
+                <button
+                  onClick={() => setIsModalOpen(true)}
+                  className="mt-6 inline-flex items-center gap-2 rounded-full bg-cyan-400 px-5 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-cyan-300"
+                >
+                  <Plus className="h-4 w-4" />
+                  Add a monitor
+                </button>
+              </div>
+            ) : (
+              filteredWebsites.map((website) => (
+                <WebsiteCard
+                  key={website.id}
+                  website={website}
+                  onAcknowledge={acknowledgeIncident}
+                  onDeleteWebsite={deleteWebsite}
+                  analytics={analyticsByWebsite[website.id]}
+                  onLoadAnalytics={loadAnalytics}
+                  onAddIntegration={addIntegration}
+                  onAddAlertRoute={addAlertRoute}
+                  onSendTestAlert={sendTestAlert}
+                  onAddOnCall={addOnCall}
+                  deliveries={deliveriesByWebsite[website.id] ?? []}
+                  onLoadDeliveries={loadDeliveries}
+                  onRetryDelivery={retryDelivery}
+                  onAddComponent={addComponent}
+                  onToggleStatusPageVisibility={toggleStatusPageVisibility}
+                />
+              ))
+            )}
+          </div>
+        </main>
       </div>
 
       <CreateWebsiteModal
         isOpen={isModalOpen}
         onClose={async (url) => {
-            if (url === null) {
-                setIsModalOpen(false);
-                return;
-            }
+          if (url === null) {
+            setIsModalOpen(false);
+            return;
+          }
 
-            setIsModalOpen(false)
-            const token = await getToken();
-            const headers = token ? { Authorization: token } : {};
-            axios.post(`${API_BACKEND_URL}/api/v1/website`, {
-              url,
-            }, { headers })
+          setIsModalOpen(false);
+          const token = await getToken();
+          const headers = token ? { Authorization: token } : {};
+          axios
+            .post(
+              `${API_BACKEND_URL}/api/v1/website`,
+              { url },
+              { headers },
+            )
             .then(() => {
               refreshWebsites();
             })
             .catch(() => {
               setIsModalOpen(true);
-            })
+            });
         }}
       />
     </div>
